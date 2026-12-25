@@ -39,7 +39,7 @@ namespace RbrSetup.Core.Tests
                 " Car\t(\"Car\"\n" +
                 "\t\tMaxSteeringLock   1.4\t  \n" +
                 "   ; ;; nested ; semicolons\n" +
-                " ))\n" +
+                " )))\n" +
                 "; footer, no final newline";
 
             Assert.Equal(text, LspWriter.Write(LspParser.Parse(text)));

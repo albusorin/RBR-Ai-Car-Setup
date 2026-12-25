@@ -20,7 +20,7 @@ namespace RbrSetup.App
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Bootstrap()
         {
-            var document = Object.FindFirstObjectByType<UIDocument>();
+            var document = Object.FindAnyObjectByType<UIDocument>();
             if (document == null || document.GetComponent<SplashScreen>() != null) return;
             document.gameObject.AddComponent<SplashScreen>();
         }

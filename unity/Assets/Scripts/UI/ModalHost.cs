@@ -25,7 +25,7 @@ namespace RbrSetup.App
             {
                 if (evt.direction == NavigationMoveEvent.Direction.Next ||
                     evt.direction == NavigationMoveEvent.Direction.Previous) return;
-                if (IsInTextField(evt.target as VisualElement)) evt.PreventDefault();
+                if (IsInTextField(evt.target as VisualElement)) Layer.focusController?.IgnoreEvent(evt);
             }, TrickleDown.TrickleDown);
         }
 
