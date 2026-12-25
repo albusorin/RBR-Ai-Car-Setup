@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- netstandard2.1 so the same DLL/source runs in Unity (Mono/IL2CPP) and in .NET test runners. -->
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <!-- Unity 6 compiles C# 9; keep the library within that so it can also be dropped in as source. -->
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <RootNamespace>RbrSetup.Core</RootNamespace>
+    <AssemblyName>RbrSetup.Core</AssemblyName>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="RbrSetup.Core.Tests" />
+  </ItemGroup>
+
+  <!--
+    After every build, copy the DLL (plus .pdb for debugging and .xml for IntelliSense) into the
+    Unity project, so Unity always uses the same code the tests ran against.
+    Skipped automatically when the Unity project folder does not exist yet.
+  -->
+  <PropertyGroup>
+    <UnityAssetsDir>$(MSBuildThisFileDirectory)..\..\unity\Assets\</UnityAssetsDir>
+    <UnityPluginDir>$(UnityAssetsDir)Plugins\RbrSetup.Core\</UnityPluginDir>
+  </PropertyGroup>
+
+  <Target Name="CopyToUnity" AfterTargets="Build" Condition="Exists('$(UnityAssetsDir)')">
+    <ItemGroup>
+      <UnityPluginFile Include="$(TargetPath)" />
+      <UnityPluginFile Include="$(TargetDir)$(TargetName).pdb" Condition="Exists('$(TargetDir)$(TargetName).pdb')" />
+      <UnityPluginFile Include="$(TargetDir)$(TargetName).xml" Condition="Exists('$(TargetDir)$(TargetName).xml')" />
+    </ItemGroup>
+    <Copy SourceFiles="@(UnityPluginFile)" DestinationFolder="$(UnityPluginDir)" SkipUnchangedFiles="true" />
+    <Message Importance="high" Text="RbrSetup.Core copied to $(UnityPluginDir)" />
+  </Target>
+
+</Project>

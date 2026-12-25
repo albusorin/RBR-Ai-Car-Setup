@@ -1,0 +1,17 @@
+# .NET
+bin/
+obj/
+.vs/
+.idea/
+*.user
+TestResults/
+
+# Unity (project lives in unity/)
+unity/[Ll]ibrary/
+unity/[Tt]emp/
+unity/[Ll]ogs/
+unity/[Uu]serSettings/
+unity/[Bb]uild/
+unity/[Bb]uilds/
+unity/*.csproj
+unity/*.sln

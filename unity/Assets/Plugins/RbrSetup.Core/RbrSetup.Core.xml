@@ -1,0 +1,887 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>RbrSetup.Core</name>
+    </assembly>
+    <members>
+        <member name="T:RbrSetup.Core.Agent.MiniJson">
+            <summary>
+            A small JSON reader and writer, so the core library needs no packages (netstandard2.1 has no
+            System.Text.Json). Parsed values are: Dictionary&lt;string, object&gt; for objects,
+            List&lt;object&gt; for arrays, string, double, bool, and null.
+            </summary>
+        </member>
+        <member name="M:RbrSetup.Core.Agent.MiniJson.Write(System.Object)">
+            <summary>Writes dictionaries (string keys), lists, strings, numbers, bools and null.</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Agent.ChatMessage">
+            <summary>One message in a chat with the model.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Agent.ChatMessage.Role">
+            <summary>"system", "user" or "assistant".</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Agent.OllamaException">
+            <summary>Thrown when Ollama can't be reached or answers with an error; the message is shown to the user.</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Agent.OllamaClient">
+            <summary>
+            Talks to a local Ollama server (https://ollama.com), by default at http://localhost:11434.
+            Uses GET /api/tags to list installed models and POST /api/chat (non-streaming, JSON output).
+            </summary>
+        </member>
+        <member name="M:RbrSetup.Core.Agent.OllamaClient.#ctor(System.Net.Http.HttpMessageHandler,System.Nullable{System.TimeSpan})">
+            <param name="handler">Optional; tests pass a fake handler.</param>
+            <param name="timeout">Local models can take a while on a CPU; the default is 5 minutes.</param>
+        </member>
+        <member name="M:RbrSetup.Core.Agent.OllamaClient.ListModelsAsync(System.String,System.Threading.CancellationToken)">
+            <summary>Names of the installed models, e.g. "llama3.1:8b". Also serves as a connection test.</summary>
+        </member>
+        <member name="M:RbrSetup.Core.Agent.OllamaClient.ChatAsync(System.String,System.String,System.Collections.Generic.IEnumerable{RbrSetup.Core.Agent.ChatMessage},System.Boolean,System.Double,System.Threading.CancellationToken)">
+            <summary>
+            Sends the conversation and returns the model's reply text. With <paramref name="jsonOutput"/>,
+            Ollama constrains the reply to valid JSON.
+            </summary>
+        </member>
+        <member name="T:RbrSetup.Core.Agent.ProposedChange">
+            <summary>One change the model proposes, already checked and clamped. Values are in display units.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Agent.ProposedChange.Proposed">
+            <summary>The value that will be applied: the requested one, clamped to the control's range and step.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Agent.ProposedChange.Requested">
+            <summary>What the model asked for, before clamping.</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Agent.AgentProposal">
+            <summary>The model's answer, ready to review.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Agent.AgentProposal.Warnings">
+            <summary>Things that were ignored or adjusted (unknown setting, value out of range...).</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Agent.SetupAgent">
+            <summary>
+            Turns a driver's request into a prompt for a language model, and the model's JSON reply into a
+            checked list of changes. The model may only use the Simple mode controls (one per axle, with
+            clear names and ranges), so it can't touch anything else in the file.
+            </summary>
+        </member>
+        <member name="M:RbrSetup.Core.Agent.SetupAgent.BuildSystemPrompt(RbrSetup.Core.Setup.CarSetup,System.String)">
+            <summary>The system message: role, rules, reply format, and the current values of every available control.</summary>
+        </member>
+        <member name="M:RbrSetup.Core.Agent.SetupAgent.BuildMessages(RbrSetup.Core.Setup.CarSetup,System.String,System.Collections.Generic.IEnumerable{RbrSetup.Core.Agent.ChatMessage},System.String)">
+            <summary>
+            The full conversation for one request: a fresh system prompt with the current values, the
+            earlier exchanges (so "a bit more" works), and the new request.
+            </summary>
+        </member>
+        <member name="M:RbrSetup.Core.Agent.SetupAgent.ParseReply(System.String,RbrSetup.Core.Setup.CarSetup)">
+            <summary>
+            Reads the model's reply. Tolerates code fences and text around the JSON, ids written as
+            names, and numbers written as strings. Unknown settings, missing values and values that
+            wouldn't change anything are left out and reported in Warnings.
+            </summary>
+            <exception cref="T:System.FormatException">The reply has no usable JSON object.</exception>
+        </member>
+        <member name="M:RbrSetup.Core.Agent.SetupAgent.ExtractObject(System.String)">
+            <summary>Finds the outermost {...} in the reply, so code fences or chatter around it don't matter.</summary>
+        </member>
+        <member name="M:RbrSetup.Core.Agent.SetupAgent.FindControl(System.String)">
+            <summary>By id ("front-springs"), or by name ("Front springs") as small models sometimes do.</summary>
+        </member>
+        <member name="M:RbrSetup.Core.Agent.SetupAgent.Snap(RbrSetup.Core.Simple.SimpleControl,System.Double)">
+            <summary>Clamps to the range and rounds to the control's step.</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Editing.RecentFiles">
+            <summary>
+            Most recently used files, newest first, without duplicates. Paths are compared
+            case-insensitively, as on Windows.
+            </summary>
+        </member>
+        <member name="M:RbrSetup.Core.Editing.RecentFiles.Add(System.String)">
+            <summary>Moves (or adds) a file to the top of the list.</summary>
+        </member>
+        <member name="M:RbrSetup.Core.Editing.RecentFiles.RemoveMissing(System.Func{System.String,System.Boolean})">
+            <summary>Drops entries for files that no longer exist. Returns how many were removed.</summary>
+        </member>
+        <member name="F:RbrSetup.Core.Editing.DifferenceKind.Changed">
+            <summary>Both files have the parameter, with different values.</summary>
+        </member>
+        <member name="F:RbrSetup.Core.Editing.DifferenceKind.OnlyInA">
+            <summary>Only setup A has the parameter.</summary>
+        </member>
+        <member name="F:RbrSetup.Core.Editing.DifferenceKind.OnlyInB">
+            <summary>Only setup B has the parameter.</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Editing.ParameterDifference">
+            <summary>One parameter that differs between setup A and setup B. Values are in file units.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Editing.ParameterDifference.DisplayDelta">
+            <summary>B − A in display units (e.g. +2 for 50 → 52 N/mm); null unless both exist.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Editing.ParameterDifference.RelativeChange">
+            <summary>(B − A) / |A|; null when either is missing or A is zero.</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Editing.SetupComparer">
+            <summary>Lists the catalog parameters whose values differ between two setups, in catalog (UI) order.</summary>
+        </member>
+        <member name="M:RbrSetup.Core.Editing.SetupComparer.Compare(RbrSetup.Core.Setup.CarSetup,RbrSetup.Core.Setup.CarSetup,System.Boolean)">
+            <param name="a">The setup being edited.</param>
+            <param name="b">The setup it is compared with.</param>
+            <param name="includeMissing">Also list parameters only one of the files has (different cars).</param>
+        </member>
+        <member name="M:RbrSetup.Core.Editing.SetupComparer.CountByGroup(System.Collections.Generic.IEnumerable{RbrSetup.Core.Editing.ParameterDifference})">
+            <summary>Counts per tab, for headings such as "Front (4)".</summary>
+        </member>
+        <member name="M:RbrSetup.Core.Editing.SetupComparer.AreEqual(System.Double,System.Double)">
+            <summary>
+            Values parsed from files are exact, so equal text gives equal doubles ("0.03" and "0.030").
+            The tolerance only absorbs arithmetic noise from edits such as brake bias rescaling.
+            </summary>
+        </member>
+        <member name="T:RbrSetup.Core.Editing.UndoHistory">
+             <summary>
+             Undo and redo for one CarSetup. It listens to CarSetup.ValueChanged, so every change is
+             recorded however it was made.
+            
+             Grouping: changes made inside a BeginEdit scope become one step (a linked left/right edit,
+             a brake bias change that moves two pressures). Merging: a step that changes the same
+             parameters as the previous step, within MergeWindow seconds, is folded into it, so dragging
+             a slider is one step rather than hundreds. A step whose changes cancel out is dropped.
+             </summary>
+        </member>
+        <member name="M:RbrSetup.Core.Editing.UndoHistory.#ctor(RbrSetup.Core.Setup.CarSetup,System.Func{System.Double},System.Double,System.Int32)">
+            <param name="setup">The setup to track.</param>
+            <param name="clock">Seconds, for merging; defaults to a monotonic clock. Tests pass a fake one.</param>
+            <param name="mergeWindowSeconds">Same-parameter steps closer together than this are merged.</param>
+            <param name="capacity">Oldest steps are dropped beyond this many.</param>
+        </member>
+        <member name="E:RbrSetup.Core.Editing.UndoHistory.Changed">
+            <summary>Undo or redo availability, or the descriptions, may have changed.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Editing.UndoHistory.UndoDescription">
+            <summary>What Undo would revert, e.g. "Spring rate (FL, FR)"; null if nothing.</summary>
+        </member>
+        <member name="M:RbrSetup.Core.Editing.UndoHistory.BeginEdit(System.String)">
+            <summary>
+            Groups every change until the returned object is disposed into one undo step.
+            Scopes can nest; only the outermost one commits.
+            </summary>
+        </member>
+        <member name="T:RbrSetup.Core.Editing.UndoHistory.Step">
+            <summary>One undoable step: the first old and last new value of each parameter it touched.</summary>
+        </member>
+        <member name="M:RbrSetup.Core.Gearing.GearingInput.#ctor(System.Collections.Generic.IReadOnlyList{System.ValueTuple{System.String,System.Double}},System.Double,System.Double,System.Double,System.Double)">
+            <param name="forwardGears">Name and ratio of each forward gear, first gear first.</param>
+            <param name="finalDriveRatio">Final drive (differential) ratio.</param>
+            <param name="dropGearRatio">Extra reduction between gearbox and final drive; 1 if none.</param>
+            <param name="tyreRadius">Rolling radius in metres.</param>
+            <param name="redlineRpm">Engine speed used for top speed per gear and shift points.</param>
+        </member>
+        <member name="P:RbrSetup.Core.Gearing.GearResult.TotalRatio">
+            <summary>Gear × drop gear × final drive: engine turns per wheel turn.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Gearing.GearResult.RpmAfterUpshift">
+            <summary>Engine speed after shifting up at the redline into the next gear; null for top gear.</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Gearing.GearingCalculator">
+            <summary>Road speed per gear, assuming no wheelspin.</summary>
+        </member>
+        <member name="M:RbrSetup.Core.Gearing.GearingCalculator.SpeedKmh(System.Double,System.Double,System.Double)">
+            <summary>km/h at an engine speed: rpm / 60 × 2π × radius / total ratio, converted from m/s.</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Gearing.RatioKind">
+            <summary>Which list in the car's physics a ratio ID refers to.</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Gearing.GearRatioTable">
+            <summary>
+            What each ratio ID means for one car. Setup files only store IDs (GearId0 = 1, FinalDriveId = 9);
+            the actual ratios come from the car's physics files, which the user enters here.
+            Gear, final drive and drop gear IDs are kept apart in case the same number is used in each list.
+            </summary>
+        </member>
+        <member name="M:RbrSetup.Core.Gearing.GearRatioTable.Set(RbrSetup.Core.Gearing.RatioKind,System.Int32,System.Double)">
+            <summary>Stores a ratio (engine turns per output turn, so larger = shorter gear).</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Gearing.ResolvedRatio">
+            <summary>One ratio ID used by the setup, and its ratio if the table knows it.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Gearing.ResolvedRatio.Name">
+            <summary>"1st", "Slot 0", "Final drive"...</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Gearing.ResolvedRatio.Slot">
+            <summary>Gear slot (GearIdN); null for final drive and drop gear.</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Gearing.GearingResolution">
+            <summary>The setup's ratio IDs looked up in a GearRatioTable.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Gearing.GearingResolution.Gears">
+            <summary>Every gear slot the file has, in slot order (including non-forward slots).</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Gearing.GearingResolution.FinalDrive">
+            <summary>Null when the file has no FinalDriveId.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Gearing.GearingResolution.DropGear">
+            <summary>Null when the file has no DropGearId (then no drop reduction is applied).</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Gearing.GearingResolution.IsComplete">
+            <summary>Everything needed for the chart has a ratio.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Gearing.GearingResolution.Missing">
+            <summary>IDs used for the chart that the table has no ratio for.</summary>
+        </member>
+        <member name="M:RbrSetup.Core.Gearing.GearingResolution.ToInput(System.Double,System.Double)">
+            <summary>Inputs for GearingCalculator, or null while ratios are missing.</summary>
+        </member>
+        <member name="M:RbrSetup.Core.Gearing.SetupGearing.Resolve(RbrSetup.Core.Setup.CarSetup,RbrSetup.Core.Gearing.GearRatioTable,System.Int32)">
+            <param name="firstForwardSlot">
+            Gear slot holding 1st gear. Slots below it (for example R and N) are listed but not charted.
+            The sample has 8 slots, so 2 (R, N, then 1st-6th) is the likely default; unconfirmed.
+            </param>
+        </member>
+        <member name="M:RbrSetup.Core.Gearing.SetupGearing.Ordinal(System.Int32)">
+            <summary>1st, 2nd, 3rd, 4th...</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Library.RsfSelection">
+            <summary>The car and stage last chosen in Rally Sim Fans, resolved to names where possible.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Library.RsfSelection.CarFolder">
+            <summary>Folder name of the car's setups under SavedGames, e.g. "Ford_Fiesta_WRC_2019_ngp6".</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Library.RsfSelection.StageSurface">
+            <summary>The dominant surface of the stage, or Unknown when the stage data is missing.</summary>
+        </member>
+        <member name="M:RbrSetup.Core.Library.RsfSelection.MatchesCarFolder(System.String)">
+            <summary>True when a setup folder (a folder name or a path ending in it) belongs to the selected car.</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Library.RsfSelectionReader">
+            <summary>
+            Reads what Rally Sim Fans keeps in "rsfdata\cache": recent.ini holds the last practice car and
+            stage ids, cars.json and stages_data.json turn them into names. Every file is optional; whatever
+            can't be read is left empty. This describes the last selection made in the RSF menu, which RSF
+            writes when a stage starts, so it is not a live view of the menu.
+            </summary>
+        </member>
+        <member name="M:RbrSetup.Core.Library.RsfSelectionReader.ParseRecent(System.String,System.String@,System.String@)">
+            <summary>Takes [PracticeCar] id and [PracticeStage] id from the ini text.</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Library.SetupLibraryEntry">
+            <summary>One setup file found in the RBR folder, with a few headline values for its tile.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Library.SetupLibraryEntry.SetupName">
+            <summary>File name without ".lsp".</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Library.SetupLibraryEntry.CarName">
+            <summary>Name of the folder holding the file: usually the car.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Library.SetupLibraryEntry.RelativeFolder">
+            <summary>Folder relative to the scanned root, e.g. "Cars\Lancer_Evo_VI"; "" for the root itself.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Library.SetupLibraryEntry.Surface">
+            <summary>Guessed from the file name (gravel, tarmac/asphalt, snow).</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Library.SetupLibraryEntry.IsDefault">
+            <summary>Default setups are named "d_*.lsp" (e.g. d_gravel.lsp).</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Library.SetupLibrary">
+            <summary>
+            Finds car setups under a folder (normally the RBR install). RBR versions and plugin packs keep
+            setups in different places, so instead of assuming a layout this walks every subfolder and keeps
+            the .lsp files that really contain a ("CarSetup" ...) block. Folders it can't read are skipped.
+            </summary>
+        </member>
+        <member name="M:RbrSetup.Core.Library.SetupLibrary.Scan(System.String,System.Threading.CancellationToken,System.IProgress{System.Int32},System.Int32)">
+            <param name="root">Folder to search, including all subfolders.</param>
+            <param name="cancellation">Stops the scan (throws OperationCanceledException).</param>
+            <param name="progress">Reports the number of setups found so far.</param>
+            <param name="maxFiles">Stops after this many .lsp files have been looked at.</param>
+        </member>
+        <member name="M:RbrSetup.Core.Library.SetupLibrary.LooksLikeSetup(System.Byte[])">
+            <summary>True when the start of a file contains the ("CarSetup" ...) block name.</summary>
+        </member>
+        <member name="M:RbrSetup.Core.Library.SetupLibrary.EnumerateLspFiles(System.String,System.Threading.CancellationToken)">
+            <summary>Depth-first walk that skips folders it may not read, instead of failing the whole scan.</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Lsp.LspAtom">
+            <summary>A single string, number or symbol in the tree.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Lsp.LspAtom.StringValue">
+            <summary>For strings, the text without quotes (":-D" → :-D); otherwise null.</summary>
+        </member>
+        <member name="M:RbrSetup.Core.Lsp.LspAtom.SetNumber(System.Double)">
+            <summary>Replaces a number, keeping the original formatting style (see LspNumber.Format).</summary>
+        </member>
+        <member name="M:RbrSetup.Core.Lsp.LspAtom.SetRawText(System.String)">
+            <summary>
+            Replaces the raw text. The new text must be exactly one token of the same kind,
+            so an edit can never change the structure of the file.
+            </summary>
+        </member>
+        <member name="T:RbrSetup.Core.Lsp.LspDocument">
+            <summary>A parsed .lsp file: its top-level nodes plus whatever trivia follows the last token.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Lsp.LspDocument.TrailingTrivia">
+            <summary>Whitespace/comments after the last token (often just a final newline, or nothing).</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Lsp.LspDocument.HasUtf8Bom">
+            <summary>True when the file started with a UTF-8 byte order mark; the writer restores it.</summary>
+        </member>
+        <member name="M:RbrSetup.Core.Lsp.LspDocument.DescendantLists">
+            <summary>Every list in the document, depth-first in file order.</summary>
+        </member>
+        <member name="M:RbrSetup.Core.Lsp.LspDocument.FindList(System.String)">
+            <summary>First list whose name string matches exactly, e.g. FindList("CarSetup"); null if none.</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Lsp.LspEntry">
+            <summary>
+            A key and its values inside a block, e.g. <c>SpringStiffness 50000</c>,
+            <c>vecTopMountPosition +0.54 -2.505 +0.70</c> or <c>WheelLF (":-D" ...)</c>.
+            This is a view over the tree: editing a value edits the underlying atom.
+            </summary>
+        </member>
+        <member name="P:RbrSetup.Core.Lsp.LspEntry.Block">
+            <summary>The nested block when the only value is a list; otherwise null.</summary>
+        </member>
+        <member name="M:RbrSetup.Core.Lsp.LspEntry.GetValueAtom(System.Int32)">
+            <summary>The atom at a value position, or null if missing or not an atom.</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Lsp.LspFile">
+            <summary>
+            Loads and saves .lsp files as bytes so encoding and line endings survive unchanged.
+            </summary>
+        </member>
+        <member name="M:RbrSetup.Core.Lsp.LspFile.Save(RbrSetup.Core.Lsp.LspDocument,System.String)">
+            <summary>
+            Writes to a temporary file first and then swaps it in, so a crash mid-save
+            never leaves a half-written setup behind.
+            </summary>
+        </member>
+        <member name="T:RbrSetup.Core.Lsp.LspList">
+            <summary>
+            A parenthesised list. In setup files a list is a "block": an optional leading name string,
+            followed by key/value entries, e.g.
+            <code>("Car"  MaxSteeringLock 1.4  FrontRollBarStiffness 20000.0)</code>
+            </summary>
+        </member>
+        <member name="P:RbrSetup.Core.Lsp.LspList.Name">
+            <summary>
+            The block name: the leading string, e.g. "CarSetup", "Car" or ":-D" (without quotes).
+            Null when the list does not start with a string.
+            </summary>
+        </member>
+        <member name="P:RbrSetup.Core.Lsp.LspList.Entries">
+            <summary>
+            Key/value entries in file order. A symbol starts an entry; every following number, string
+            or list belongs to it until the next symbol. That handles multi-value keys such as
+            <c>vecTopMountPosition +0.54 -2.505 +0.70</c> and two entries written on one line.
+            Items before the first key (such as the CarSetup list inside the outer wrapper) are not entries.
+            </summary>
+        </member>
+        <member name="M:RbrSetup.Core.Lsp.LspList.FindEntry(System.String)">
+            <summary>First entry with this key (case-insensitive), or null.</summary>
+        </member>
+        <member name="M:RbrSetup.Core.Lsp.LspList.FindBlock(System.String)">
+            <summary>The nested block stored under a key, e.g. FindBlock("WheelLF"), or null.</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Lsp.LspNode">
+            <summary>Base class for tree nodes: either an atom (string, number, symbol) or a parenthesised list.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Lsp.LspNode.Parent">
+            <summary>The list containing this node, or null for a top-level node.</summary>
+        </member>
+        <member name="M:RbrSetup.Core.Lsp.LspNode.WriteTo(System.Text.StringBuilder)">
+            <summary>Appends this node's exact source text, including leading trivia.</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Lsp.LspNumber">
+            <summary>
+            Number parsing and formatting for .lsp files. Always culture-invariant: on a Romanian (or German,
+            French...) Windows the current culture uses a decimal comma, which RBR would not read.
+            </summary>
+        </member>
+        <member name="M:RbrSetup.Core.Lsp.LspNumber.Format(System.Double,System.String)">
+            <summary>
+            Formats a value in the same style as an existing number, so an edit changes as few characters
+            as possible: a leading '+' is kept, the decimal count is kept as a minimum (more digits are
+            added only if needed), and zero-padded integers like "05.56" keep their width.
+            </summary>
+        </member>
+        <member name="M:RbrSetup.Core.Lsp.LspNumber.SplitPlain(System.Double,System.String@,System.String@)">
+            <summary>Writes a non-negative value as plain digits (never exponent notation).</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Lsp.LspParseException">
+            <summary>Thrown when an .lsp file is malformed. Line and Column are 1-based.</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Lsp.LspParser">
+            <summary>Builds an LspDocument tree from .lsp text.</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Lsp.LspToken">
+            <summary>
+            One token plus the "trivia" (whitespace and ; comments) that came before it.
+            Writing every token's LeadingTrivia + Text in order reproduces the source exactly,
+            which is what makes byte-identical round-trips possible.
+            </summary>
+        </member>
+        <member name="P:RbrSetup.Core.Lsp.LspToken.LeadingTrivia">
+            <summary>Whitespace and comments between the previous token and this one, verbatim.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Lsp.LspToken.Text">
+            <summary>The token text exactly as written (strings include their quotes, numbers keep "+0.54" style).</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Lsp.LspToken.Offset">
+            <summary>Character offset of Text in the original source. Not updated after edits.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Lsp.LspToken.Line">
+            <summary>1-based line in the original source.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Lsp.LspToken.Column">
+            <summary>1-based column in the original source.</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Lsp.LspTokenizer">
+            <summary>
+            Splits .lsp text into tokens. Nothing is discarded: whitespace and ; comments are attached
+            to the following token as leading trivia, and the final trivia goes on the EndOfFile token.
+            </summary>
+        </member>
+        <member name="M:RbrSetup.Core.Lsp.LspTokenizer.IsDelimiter(System.Char)">
+            <summary>Characters that end a bare word (symbol or number).</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Lsp.LspTokenizer.Cursor">
+            <summary>Walks the source while tracking 1-based line/column (CRLF counts as one line break).</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Lsp.LspTokenKind">
+            <summary>Kinds of tokens found in an RBR .lsp file.</summary>
+        </member>
+        <member name="F:RbrSetup.Core.Lsp.LspTokenKind.String">
+            <summary>A double-quoted string such as "CarSetup" or ":-D". The token text includes the quotes.</summary>
+        </member>
+        <member name="F:RbrSetup.Core.Lsp.LspTokenKind.Number">
+            <summary>A numeric literal such as 50000, -0.08, +0.54 or 05.56.</summary>
+        </member>
+        <member name="F:RbrSetup.Core.Lsp.LspTokenKind.Symbol">
+            <summary>Any other bare word; in setup files these are keys such as SpringStiffness.</summary>
+        </member>
+        <member name="F:RbrSetup.Core.Lsp.LspTokenKind.EndOfFile">
+            <summary>End of input. Its leading trivia holds the whitespace/comments after the last token.</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Lsp.LspWriter">
+            <summary>
+            Turns a document back into text. Every token is written with its original trivia, so an
+            unedited document reproduces its source exactly; edited atoms change only their own text.
+            </summary>
+        </member>
+        <member name="T:RbrSetup.Core.Parameters.DisplayUnit">
+            <summary>
+            Converts between the SI value stored in the file and the value shown in the UI.
+            display = file × Scale. For example springs are stored in N/m and shown in N/mm.
+            </summary>
+        </member>
+        <member name="P:RbrSetup.Core.Parameters.DisplayUnit.Symbol">
+            <summary>Unit label for the UI, e.g. "N/mm". Empty for unitless values.</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Parameters.ParameterCatalog">
+             <summary>
+             The list of every parameter the editor knows, in UI order. The UI is generated from this,
+             so adding a parameter here makes it appear in the panel.
+            
+             Ranges are generous starting points chosen around the sample setup; tighten them once real
+             limits are known. Notes marked "Unconfirmed" are meanings inferred from key names.
+             </summary>
+        </member>
+        <member name="M:RbrSetup.Core.Parameters.ParameterCatalog.TryGetMirror(RbrSetup.Core.Parameters.ParameterDefinition,RbrSetup.Core.Parameters.ParameterDefinition@)">
+            <summary>
+            The same parameter on the other wheel of the axle (SpringDamperLF.SpringStiffness →
+            SpringDamperRF.SpringStiffness). False for parameters that are not per-wheel.
+            </summary>
+        </member>
+        <member name="M:RbrSetup.Core.Parameters.ParameterCatalog.AddCorners(RbrSetup.Core.Parameters.ParameterGroup,RbrSetup.Core.Setup.Corner,RbrSetup.Core.Setup.Corner)">
+            <summary>Adds per-wheel parameters for one axle, left then right for each parameter.</summary>
+        </member>
+        <member name="M:RbrSetup.Core.Parameters.ParameterCatalog.AddDiffMap(RbrSetup.Core.Setup.DiffMapKind,System.String)">
+            <summary>
+            Each map has 11 points. Throttle and brake maps give lock (0-1) at 0%, 10% ... 100% pedal.
+            The speed map gives a lock factor at 11 car speeds (stored in m/s, shown in km/h).
+            </summary>
+        </member>
+        <member name="T:RbrSetup.Core.Parameters.ParameterDefinition">
+            <summary>
+            Describes one editable number in a setup file: where it lives (block, key, value index),
+            how to show it (name, unit, tab, section) and its allowed range.
+            Min, Max and Step are in display units; stored values are always in file units.
+            </summary>
+        </member>
+        <member name="P:RbrSetup.Core.Parameters.ParameterDefinition.Id">
+            <summary>Stable identifier such as "SpringDamperLF.SpringStiffness" or "WheelLF.vecTopMountPosition[1]".</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Parameters.ParameterDefinition.ValueIndex">
+            <summary>Position within the entry's values; 0 except for vectors such as vecTopMountPosition.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Parameters.ParameterDefinition.DisplayName">
+            <summary>Name without the corner, e.g. "Spring rate".</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Parameters.ParameterDefinition.FullName">
+            <summary>Name including the corner when there is one, e.g. "Spring rate (FL)".</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Parameters.ParameterDefinition.Section">
+            <summary>Heading inside the tab, e.g. "Springs".</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Parameters.ParameterDefinition.Corner">
+            <summary>The wheel this parameter belongs to, or null for car-wide parameters.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Parameters.ParameterDefinition.Notes">
+            <summary>Optional tooltip text, including whether the meaning of the key is confirmed.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Parameters.ParameterDefinition.Order">
+            <summary>Position in the catalog; the UI lays parameters out in this order.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Parameters.ParameterDefinition.MirrorNegates">
+            <summary>
+            True when the other side's value has the opposite sign, e.g. the lateral top mount
+            position (+0.54 on the left, -0.54 on the right).
+            </summary>
+        </member>
+        <member name="M:RbrSetup.Core.Parameters.ParameterDefinition.MirrorValue(System.Double)">
+            <summary>Converts a value for this parameter into the value for the same parameter on the other side.</summary>
+        </member>
+        <member name="M:RbrSetup.Core.Parameters.ParameterDefinition.ClampFile(System.Double)">
+            <summary>
+            Clamps a file-unit value to the allowed range and rounds integers.
+            A value already in range comes back unchanged, so no conversion noise is introduced.
+            </summary>
+        </member>
+        <member name="T:RbrSetup.Core.Parameters.ParameterGroup">
+            <summary>The UI tab a parameter appears on.</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Parameters.ValueKind">
+            <summary>Whether a parameter is continuous or a whole number (slot or ID).</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Setup.CarSetup">
+             <summary>
+             The editable values of one setup, keyed by parameter. Values are stored in file units (SI):
+             N/m, m, rad, Pa. Use GetDisplay/SetDisplay for UI units.
+            
+             A parameter is "present" only if the loaded file contains it; missing ones cannot be set,
+             because the writer only changes values that already exist in the file.
+            
+             The typed properties (FrontLeft.Springs.Stiffness, Brakes.FrontBias...) are thin views over
+             the same values, so the UI, undo and compare can all work generically by parameter.
+             </summary>
+        </member>
+        <member name="E:RbrSetup.Core.Setup.CarSetup.ValueChanged">
+            <summary>Raised after a value changes: definition, old file value, new file value.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Setup.CarSetup.PresentParameters">
+            <summary>Parameters from the catalog that this setup's file contains, in catalog order.</summary>
+        </member>
+        <member name="M:RbrSetup.Core.Setup.CarSetup.Get(RbrSetup.Core.Parameters.ParameterDefinition)">
+            <summary>The value in file units, or null if the file does not contain this parameter.</summary>
+        </member>
+        <member name="M:RbrSetup.Core.Setup.CarSetup.Set(RbrSetup.Core.Parameters.ParameterDefinition,System.Double)">
+            <summary>Sets a value in file units, clamped to the definition's range. Returns the value applied.</summary>
+        </member>
+        <member name="M:RbrSetup.Core.Setup.CarSetup.SetExact(RbrSetup.Core.Parameters.ParameterDefinition,System.Double)">
+            <summary>
+            Sets a value in file units exactly as given, without clamping. For restoring a known
+            earlier value (undo, reset to the file value), which may legitimately be out of range.
+            </summary>
+        </member>
+        <member name="M:RbrSetup.Core.Setup.CarSetup.SetDisplay(RbrSetup.Core.Parameters.ParameterDefinition,System.Double)">
+            <summary>Sets a value in display units, clamped. Returns the display value applied.</summary>
+        </member>
+        <member name="M:RbrSetup.Core.Setup.CarSetup.SetDisplayLinked(RbrSetup.Core.Parameters.ParameterDefinition,System.Double,System.Boolean)">
+            <summary>
+            Like SetDisplay, but with <paramref name="linkSides"/> also sets the same parameter on the
+            other wheel of the axle (when the file has it), flipping the sign where the geometry is
+            mirrored. Returns the display value applied to <paramref name="definition"/>.
+            </summary>
+        </member>
+        <member name="M:RbrSetup.Core.Setup.CarSetup.Clone">
+            <summary>A deep copy of the values, without event subscribers. Useful for undo and compare.</summary>
+        </member>
+        <member name="M:RbrSetup.Core.Setup.CarSetup.Load(RbrSetup.Core.Parameters.ParameterDefinition,System.Double)">
+            <summary>Stores a value exactly as read from the file, without clamping or events.</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Setup.MapperWriteResult">
+            <summary>Result of writing a CarSetup back into a document.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Setup.MapperWriteResult.ChangedCount">
+            <summary>How many numbers in the document were rewritten.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Setup.MapperWriteResult.Skipped">
+            <summary>Parameters with a value in the setup that the document does not contain.</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Setup.CarSetupMapper">
+            <summary>
+            Copies values between the generic .lsp tree and the typed CarSetup, using the catalog's bindings.
+            Writing only touches numbers whose value actually changed, so everything else in the file,
+            including keys the editor does not know about, stays exactly as it was.
+            </summary>
+        </member>
+        <member name="T:RbrSetup.Core.Setup.AntiRollBars">
+            <summary>Anti-roll bar stiffness, N/m.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Setup.Steering.MaxLock">
+            <summary>MaxSteeringLock (unit unconfirmed).</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Setup.Brakes">
+            <summary>
+            Brake pressures in Pa. The file has no bias value: bias is derived from the two pressures.
+            The file has no handbrake strength either; see Differential.CenterHandbrakeRelease.
+            </summary>
+        </member>
+        <member name="P:RbrSetup.Core.Setup.Brakes.FrontBias">
+            <summary>
+            Front share of total brake pressure, 0-1 (0.6 = 60% front).
+            Setting it keeps the total pressure and splits it again; each side is still clamped to its range.
+            </summary>
+        </member>
+        <member name="M:RbrSetup.Core.Setup.Tyres.GetPressure(RbrSetup.Core.Setup.Corner)">
+            <summary>Tyre pressure in Pa.</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Setup.Corner">
+            <summary>One of the four wheel positions.</summary>
+        </member>
+        <member name="M:RbrSetup.Core.Setup.CornerExtensions.FileSuffix(RbrSetup.Core.Setup.Corner)">
+            <summary>The suffix RBR uses in block names: WheelLF, SpringDamperRB, TyreLB...</summary>
+        </member>
+        <member name="M:RbrSetup.Core.Setup.CornerExtensions.Mirror(RbrSetup.Core.Setup.Corner)">
+            <summary>The wheel on the other side of the same axle: FL ↔ FR, RL ↔ RR.</summary>
+        </member>
+        <member name="M:RbrSetup.Core.Setup.CornerExtensions.ShortName(RbrSetup.Core.Setup.Corner)">
+            <summary>Short label for UI: "FL", "FR", "RL", "RR".</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Setup.Gearbox">
+            <summary>
+            Gear selections. The setup file stores IDs that refer to ratios defined in the car's physics
+            files, not the ratios themselves.
+            </summary>
+        </member>
+        <member name="P:RbrSetup.Core.Setup.Differential.CenterLeftFoot">
+            <summary>Center diff maps used while left-foot braking.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Setup.Differential.FrontMaxTorque">
+            <summary>Max locking torque, N·m.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Setup.Differential.CenterHandbrakeRelease">
+            <summary>CenterDiffHandbrakeRelease, 0-1.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Setup.Differential.LeftFootBrakeThreshold">
+            <summary>LeftFootBrakeThreshold, 0-1.</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Setup.DiffMap">
+            <summary>
+            One diff's lock maps, each with 11 points. Lock values are fractions 0-1.
+            Throttle and brake points are at 0%, 10% ... 100% pedal; speed points have their own speed (m/s).
+            </summary>
+        </member>
+        <member name="T:RbrSetup.Core.Setup.DiffMapKind">
+            <summary>Which of the four diff lock maps in VehicleControlUnit.</summary>
+        </member>
+        <member name="F:RbrSetup.Core.Setup.DiffMapKind.CenterLeftFoot">
+            <summary>Center diff maps used while left-foot braking (keys prefixed "LFCenter").</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Setup.LspKeys">
+            <summary>
+            Every block and key name the editor understands, exactly as written in RBR setup files.
+            The catalog and the typed model both use these, so a spelling lives in one place only.
+            </summary>
+        </member>
+        <member name="F:RbrSetup.Core.Setup.LspKeys.MapPointCount">
+            <summary>Each map has points _00 to _10.</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Setup.SetupFile">
+            <summary>
+            A setup file on disk: the lossless document plus the typed values read from it.
+            Edit Setup, then Save; the document keeps everything the editor does not model.
+            </summary>
+        </member>
+        <member name="P:RbrSetup.Core.Setup.SetupFile.Path">
+            <summary>Where the file was loaded from or last saved to; null for files parsed from memory.</summary>
+        </member>
+        <member name="M:RbrSetup.Core.Setup.SetupFile.ToBytes">
+            <summary>Applies the current values to the document and returns the file bytes.</summary>
+        </member>
+        <member name="M:RbrSetup.Core.Setup.SetupFile.Save(System.String)">
+            <summary>Saves to the given path, or back to Path when none is given.</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Setup.SetupSection">
+            <summary>
+            Base for the typed views (Springs, Brakes...). Properties return null when the file lacks
+            the parameter; assigning null is not allowed.
+            </summary>
+        </member>
+        <member name="F:RbrSetup.Core.Setup.IssueSeverity.Info">
+            <summary>Not a problem, e.g. a parameter this car's file does not have.</summary>
+        </member>
+        <member name="F:RbrSetup.Core.Setup.IssueSeverity.Warning">
+            <summary>The value is outside the editor's range; it is kept as is until edited.</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Setup.SetupValidator">
+            <summary>
+            Checks a setup against the catalog. Loading never clamps, so out-of-range values in a file
+            are reported here instead of being silently changed.
+            </summary>
+        </member>
+        <member name="T:RbrSetup.Core.Setup.SuspensionCorner">
+            <summary>Everything for one wheel. All values are in file units (metres, radians, N/m, N·s/m).</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Setup.Alignment">
+            <summary>
+            Wheel alignment. The file has no direct toe or caster angle: toe is assumed to come from the
+            steering rod length, and caster from the top mount position (derived later for the 3D view).
+            </summary>
+        </member>
+        <member name="P:RbrSetup.Core.Setup.Alignment.Camber">
+            <summary>WheelAxisInclination, assumed to be camber in radians (negative = top leans in).</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Setup.Alignment.SteeringRodLength">
+            <summary>SteeringRodLength in metres, assumed to set toe.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Setup.RideHeight.SpringPlatformHeight">
+            <summary>StrutPlatformHeight in metres, assumed to raise or lower the car at this corner.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Setup.Springs.Stiffness">
+            <summary>Main spring rate, N/m.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Setup.Springs.Length">
+            <summary>Main spring free length, m.</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Setup.Dampers">
+            <summary>Damper coefficients in N·s/m, with a separate fast-bump rate above a threshold speed.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Setup.Dampers.FastBumpThreshold">
+            <summary>BumpHighSpeedBreak: damper speed where FastBump takes over (unit unconfirmed).</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Setup.TopMount">
+            <summary>Strut top mount: a slot number and a position vector in metres (x lateral, y longitudinal, z up).</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Simple.SimpleCatalog">
+            <summary>
+            The controls shown in Simple mode, in display order: the settings most people change, one
+            knob per axle where Advanced mode has one per wheel. Everything else (top mounts, helper
+            springs, diff maps, gear IDs) stays in Advanced mode, untouched.
+            </summary>
+        </member>
+        <member name="T:RbrSetup.Core.Simple.SimpleControl">
+            <summary>
+            One knob in Simple mode. It reads and writes several raw parameters at once, for example
+            "Front springs" sets the spring rate of both front wheels. Values are in display units.
+            Setting a value clamps it, so a simple control can never write something Advanced mode wouldn't allow.
+            </summary>
+        </member>
+        <member name="P:RbrSetup.Core.Simple.SimpleControl.Section">
+            <summary>Heading the control is listed under, e.g. "Springs and dampers".</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Simple.SimpleControl.Notes">
+            <summary>Tooltip text: what the control changes and how.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Simple.SimpleControl.Targets">
+            <summary>Every raw parameter this control may change (for reset, changed markers and the info bar).</summary>
+        </member>
+        <member name="M:RbrSetup.Core.Simple.SimpleControl.IsAvailable(RbrSetup.Core.Setup.CarSetup)">
+            <summary>True when the file has at least one of the parameters this control needs.</summary>
+        </member>
+        <member name="M:RbrSetup.Core.Simple.SimpleControl.GetDisplay(RbrSetup.Core.Setup.CarSetup)">
+            <summary>The value shown, or null if the file lacks the parameters.</summary>
+        </member>
+        <member name="M:RbrSetup.Core.Simple.SimpleControl.SetDisplay(RbrSetup.Core.Setup.CarSetup,System.Double)">
+            <summary>Applies a value (clamped to Min-Max) and returns the value now shown.</summary>
+        </member>
+        <member name="M:RbrSetup.Core.Simple.SimpleControl.IsUneven(RbrSetup.Core.Setup.CarSetup)">
+            <summary>
+            True when the parameters behind the control don't agree, e.g. different left and right
+            spring rates. The control then shows their average, and setting it makes them equal.
+            </summary>
+        </member>
+        <member name="T:RbrSetup.Core.Simple.MatchedControl">
+            <summary>
+            Several parameters of the same kind set to one value, such as the two front spring rates.
+            Unit, range and step come from the first parameter.
+            </summary>
+        </member>
+        <member name="T:RbrSetup.Core.Simple.DamperControl">
+            <summary>
+            The dampers of one axle as one knob. It shows the slow bump damping; changing it scales
+            rebound and fast bump by the same factor, so the damper's character stays the same and only
+            its overall firmness changes.
+            </summary>
+        </member>
+        <member name="T:RbrSetup.Core.Simple.BrakeBiasControl">
+            <summary>Front share of brake pressure, in percent. Changing it keeps the total pressure.</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Simple.BrakeForceControl">
+            <summary>Total brake pressure (front + rear) in bar. Changing it keeps the bias.</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Simulation.BumpTestResult">
+            <summary>Recorded motion of one corner after a bump.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Simulation.BumpTestResult.Samples">
+            <summary>Compression in metres (positive = body lower than at rest), one per SampleInterval.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Simulation.BumpTestResult.SettlingTime">
+            <summary>Seconds until the motion stays within the tolerance; null if it never did within the run.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Simulation.BumpTestResult.PeakCompression">
+            <summary>Largest compression, metres.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Simulation.BumpTestResult.PeakExtension">
+            <summary>Largest extension past the rest position (overshoot), metres; 0 if none.</summary>
+        </member>
+        <member name="M:RbrSetup.Core.Simulation.BumpTestResult.CompressionAt(System.Double)">
+            <summary>Compression at a time, interpolated between samples; 0 before the start, the last sample after the end.</summary>
+        </member>
+        <member name="T:RbrSetup.Core.Simulation.BumpTest">
+            <summary>
+            "Drop test": the corner starts at rest height moving downwards (as after landing a jump)
+            and is left to settle. Integrated with small fixed steps, so results are repeatable.
+            </summary>
+        </member>
+        <member name="M:RbrSetup.Core.Simulation.BumpTest.Run(RbrSetup.Core.Simulation.QuarterCar,System.Double,System.Double,System.Double,System.Double)">
+            <param name="car">The corner to test.</param>
+            <param name="initialCompressionSpeed">m/s, positive = moving into compression.</param>
+            <param name="duration">Seconds to simulate.</param>
+            <param name="samplesPerSecond">How often to record the motion (for playback).</param>
+            <param name="settleTolerance">Metres; "settled" means staying within ± this.</param>
+        </member>
+        <member name="T:RbrSetup.Core.Simulation.QuarterCar">
+             <summary>
+             One corner of the car as a mass on a spring and damper, with the wheel held still.
+             Good enough to compare how quickly setups settle; it is not RBR's physics model.
+            
+             Assumptions: the spring and damper act directly at the wheel (motion ratio 1), helper springs
+             and anti-roll bars are ignored, and above FastBumpThreshold the bump force grows with the
+             FastBumpDamping slope (a two-stage damper with a knee).
+             </summary>
+        </member>
+        <member name="P:RbrSetup.Core.Simulation.QuarterCar.SprungMass">
+            <summary>kg carried by this corner.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Simulation.QuarterCar.SpringRate">
+            <summary>N/m.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Simulation.QuarterCar.BumpDamping">
+            <summary>N·s/m while compressing below the threshold speed.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Simulation.QuarterCar.ReboundDamping">
+            <summary>N·s/m while extending.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Simulation.QuarterCar.FastBumpDamping">
+            <summary>N·s/m slope while compressing above the threshold speed.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Simulation.QuarterCar.FastBumpThreshold">
+            <summary>m/s compression speed where the fast bump slope starts. Infinity = single stage.</summary>
+        </member>
+        <member name="P:RbrSetup.Core.Simulation.QuarterCar.BumpDampingRatio">
+            <summary>Bump damping relative to critical damping: below 1 overshoots, 1 or more does not.</summary>
+        </member>
+        <member name="M:RbrSetup.Core.Simulation.QuarterCar.DampingForce(System.Double)">
+            <summary>
+            Damper force opposing motion, in N. <paramref name="compressionSpeed"/> is positive while
+            compressing and negative while extending; the result has the same sign.
+            </summary>
+        </member>
+        <member name="M:RbrSetup.Core.Simulation.QuarterCar.FromSetup(RbrSetup.Core.Setup.CarSetup,RbrSetup.Core.Setup.Corner,System.Double)">
+            <summary>
+            Builds a quarter car from one corner of a setup, or returns null if the file lacks the
+            spring rate or the bump and rebound damping. Missing fast-bump values mean a single-stage damper.
+            </summary>
+        </member>
+    </members>
+</doc>
