@@ -1,10 +1,53 @@
 # RBR Setup Editor
 
-- **Core library** (`src/`, pure C# netstandard2.1): reads Richard Burns Rally `.lsp` setup files
-  into a lossless tree and writes them back byte-for-byte (Milestone 1), and maps that tree to a
-  typed, metadata-driven setup model (Milestone 2). xUnit tests are in `tests/`.
-- **Unity app** (`unity/`): scene, primitive car and orbit camera (Milestone 3). Setup steps are
-  in the Milestone 3 section below.
+A Windows app for viewing and editing Richard Burns Rally car setups (`.lsp` files), with a 3D car
+that shows what each change does. It can compare two setups, browse the setups in your RBR folder,
+and suggest changes through a language model running on your own computer.
+
+This is an unofficial fan project. It contains no game files.
+
+- **Core library** (`src/`, pure C# netstandard2.1): reads setup files into a lossless tree, writes
+  them back byte-for-byte, and maps them to a typed setup model. xUnit tests are in `tests/`.
+- **Unity app** (`unity/`): the 3D view and the user interface.
+
+## Getting started
+
+You need Unity **6000.6.9f1** (see `unity/ProjectSettings/ProjectVersion.txt`). To change or test the
+core library you also need the .NET 8 SDK, or a newer SDK plus the .NET 8 runtime.
+
+1. Clone this repository.
+2. In Unity Hub choose *Add → Add project from disk* and pick the `unity` folder. The first import
+   takes a few minutes. The compiled core library is included, so no other build is needed.
+3. Open `Assets/Scenes/SetupEditor.unity` and press Play. The bundled sample setup opens.
+4. Choose **File → Set RBR folder…** and pick your Richard Burns Rally folder.
+
+To run the core tests, run this from the repository folder:
+
+```
+dotnet test tests/RbrSetup.Core.Tests/RbrSetup.Core.Tests.csproj
+```
+
+To build the Windows app, choose **Build → Windows Windowed (1920x1080)** in Unity. The result goes to
+`unity/Builds/Windows`.
+
+## Features
+
+| Feature | Details in |
+|---|---|
+| Lossless `.lsp` reading and saving | [How the format is modelled](#how-the-format-is-modelled) |
+| 3D car, camera and controls | [Milestone 3](#milestone-3-unity-scene-primitive-car-orbit-camera), [Rally car body](#rally-car-body) |
+| Setup panel with all 264 parameters | [Milestone 4](#milestone-4-setup-panel-generated-from-metadata) |
+| Live ride height, camber, toe and track | [Milestone 5](#milestone-5-live-ride-height-camber-toe-and-track-width) |
+| Springs, dampers and bump test | [Milestone 6](#milestone-6-springs-dampers-anti-roll-bars-and-the-bump-test) |
+| Open, save, recent files, undo/redo | [Milestone 7](#milestone-7-save-open-recent-files-rbr-folder-undoredo) |
+| Gear chart, brake and diff gauges | [Milestone 8](#milestone-8-gear-chart-brake-and-diff-gauges) |
+| Compare mode with a ghost car | [Milestone 9](#milestone-9-compare-mode-with-a-ghost-car) |
+| Simple mode with 21 controls | [Simple mode](#simple-mode) |
+| Setup browser, Rally Sim Fans filters | [Browse car setups](#browse-car-setups), [November 2026 additions](#november-2026-additions) |
+| AI assistant (local Ollama) | [AI setup assistant](#ai-setup-assistant-local-ollama) |
+
+The sections below were written as each part was added. Their "Setup in Unity" steps and "copy the
+files" notes describe updating an older copy; with a clone of this repository you can skip them.
 
 ## Milestone 2: typed model and parameter metadata
 
@@ -86,7 +129,7 @@ RbrSetupEditor/
 
 ## Setup
 
-Requires the .NET 8 SDK (`dotnet --version`). From the `RbrSetupEditor` folder:
+To work on the core library in an IDE, create a solution. From the repository folder:
 
 ```
 dotnet new sln -n RbrSetupEditor
@@ -457,3 +500,277 @@ assuming slots 0 and 1 are reverse and neutral).
   the handbrake release. The speed maps and the left-foot-braking center maps are in the
   Differential tab.
 - A card hides itself when the file lacks its values (two-wheel-drive cars).
+
+## Milestone 9: compare mode with a ghost car
+
+```
+src/RbrSetup.Core/Editing/SetupComparer.cs   differences A vs B: changed / only in A / only in B, display deltas
+tests/RbrSetup.Core.Tests/SetupComparerTests.cs
+unity/Assets/
+├─ Shaders/Ghost.shader                 translucent fill + bright rim; unlit, works in URP and built-in
+├─ Scripts/Setup/CompareController.cs   setup B (another file, or the open file as opened); Take from B
+├─ Scripts/Car/GhostCar.cs              second car showing B: ghost look, overlay or side by side
+├─ Scripts/Car/CarVisualizer.cs         + Setup Override: show B, measured against A's baseline
+├─ Scripts/UI/ComparePanel.cs           differences list, Take / Take all, ghost toggles
+├─ Scripts/UI/FileMenu.cs               + Compare with file…, Compare with file as opened, Stop comparing
+├─ Scripts/Setup/SetupController.cs     + ApplyValues (one undo step), CloneBaseline
+└─ Scripts/Cameras/OrbitCamera.cs       + SetRightInset per panel, ExtraFramedCar
+```
+
+### Setup in Unity
+
+1. Copy the changed files over, including the new `Assets/Shaders` folder, and replace `src` and
+   `tests`; run `dotnet test`.
+2. **RBR Setup Editor → Create Editor Scene** again. It now also creates:
+   - `Compare` — CompareController and GhostCar
+   - `Ghost Car` — a second CarRig and CarVisualizer (Setup Override = `Compare`), **inactive**
+     until you start comparing; leave it inactive
+   - `UI` — ComparePanel, and FileMenu's *Compare* field filled in
+   The scene menu assigns `Assets/Shaders/Ghost.shader` to GhostCar, which also makes builds
+   include it.
+
+### Using it
+
+- **File → Compare with file…** picks setup B in the file browser. **File → Compare with file
+  as opened** compares your edits with the file as you opened it. **Stop comparing** (File menu
+  or the compare panel) ends it.
+- The **compare panel** opens to the left of the setup panel:
+  - **A** is the open setup (with unsaved edits), **B** the one you compare with.
+  - One group per tab with a count, e.g. *Front (4)*, then a row per differing parameter: A, B
+    and **B − A** in display units (e.g. `+2 N/mm`). Brake bias gets an extra derived row.
+  - **Take** copies B's value into A; **Take all** in a group's header, or **Take all from B**
+    at the top, copies a whole group or everything. Each is one undo step (Ctrl+Z).
+  - Click a parameter name to open its tab in the setup panel.
+  - Comparing two different cars lists many parameters only one file has; they are hidden
+    unless you tick *Also list parameters only one file has*. They can't be taken, because
+    saving only changes values the open file already has.
+  - The list updates as you edit A, so differences disappear as you match B.
+- The **ghost car** shows B in translucent cyan with a bright outline:
+  - **Overlay** (default): over the solid car, so differences show as offsets. Same
+    exaggeration as the solid car, so turn it up to see small camber or toe differences.
+  - **Side by side**: next to the solid car, to its left; the camera frames both.
+  - **Ghost car** turns it off and on. Hiding the body (the B key) applies to both cars.
+  - Both cars are measured against A's file as opened, so toe, track and wheelbase on the ghost
+    show B's difference from A rather than from B's own file.
+- Opening another file keeps comparing with the same B file; "as opened" comparisons end, since
+  they belonged to the previous file.
+
+## Simple mode
+
+The setup panel has a **Simple / Advanced** switch under the file name. Simple mode (the default)
+replaces the six tabs of 264 raw parameters with 21 combined controls; Advanced is the full list
+as before. The choice is remembered (`simpleMode` in `settings.json`).
+
+```
+src/RbrSetup.Core/Simple/
+├─ SimpleControl.cs    MatchedControl (one value for several parameters), DamperControl,
+│                      BrakeBiasControl, BrakeForceControl
+└─ SimpleCatalog.cs    the 21 controls, in display order
+tests/RbrSetup.Core.Tests/SimpleControlTests.cs
+unity/Assets/Scripts/UI/SetupPanel.Simple.cs   Simple mode view (SetupPanel is now a partial class)
+unity/Assets/Scripts/UI/SetupPanel.cs          mode switch; ShowTab switches to Advanced
+unity/Assets/Scripts/Setup/SetupController.cs  + SimpleMode, SetSimple (one undo step per change)
+unity/Assets/Scripts/Setup/AppSettings.cs      + simpleMode
+unity/Assets/UI/MainView.uxml, AppTheme.uss    mode switch, simple rows, footer
+```
+
+No scene changes: copy the files, run `dotnet test`, press Play. (Recreating the scene is not
+needed.)
+
+| Section | Controls | What they change |
+|---|---|---|
+| Ride height | Front, Rear | `StrutPlatformHeight` of both wheels of the axle |
+| Alignment | Front/Rear camber, Front/Rear toe (steering rod) | `WheelAxisInclination`, `SteeringRodLength` of both wheels |
+| Springs and dampers | Front/Rear springs | `SpringStiffness` of both wheels |
+| | Front/Rear damping | shows slow bump; rebound and fast bump scale by the same factor |
+| Anti-roll bars | Front, Rear | `FrontRollBarStiffness`, `RearRollBarStiffness` |
+| Tyres | Front/Rear tyre pressure | `Pressure` of both tyres |
+| Brakes | Brake bias (front), Brake force | both pressures; bias keeps the total, force keeps the bias |
+| Differentials | Front/Center/Rear diff lock, Handbrake center release | max locking torque; handbrake release |
+| Steering | Steering lock | `MaxSteeringLock` |
+
+- Left and right are always set together. If the file has different values on the two sides,
+  the row shows **L≠R** and their average; changing it makes both sides equal.
+- Everything else (top mounts, helper springs, diff lock maps, gear IDs) is left exactly as it
+  is in the file. The footer button opens Advanced mode.
+- Changed markers, double-click to reset, out-of-range warnings, undo/redo, the 3D view and
+  compare mode all work the same as in Advanced. The info bar lists the file keys a control
+  changes.
+- Clicking a parameter in the compare list switches to Advanced and opens its tab.
+
+## Browse car setups
+
+**File → Browse car setups…** opens a popup with every setup in your RBR folder as a tile. The
+item is enabled once **File → Set RBR folder…** points at an existing folder.
+
+```
+src/RbrSetup.Core/Library/SetupLibrary.cs     finds setups under a folder; tile values
+tests/RbrSetup.Core.Tests/SetupLibraryTests.cs
+unity/Assets/Scripts/UI/SetupBrowser.cs       the popup (and SetupLibraryCache)
+unity/Assets/Scripts/UI/FileMenu.cs           + Browse car setups…
+unity/Assets/UI/AppTheme.uss                  tile styles
+```
+
+No scene changes: copy the files, run `dotnet test`, press Play.
+
+- **Finding setups.** RBR versions and plugin packs keep setups in different folders, so the
+  browser doesn't assume a layout: it searches the whole RBR folder for `.lsp` files that contain
+  a `("CarSetup" ...)` block and parse correctly (physics and other `.lsp` files are skipped, as
+  are files over 512 KB). The search runs in the background with a live count, stops after 5000
+  `.lsp` files, and is kept for the session; **Rescan** searches again, and saving a file makes
+  the next opening search again.
+- **Tiles** are grouped by the folder they are in (usually the car), default setups (`d_*.lsp`)
+  first. Each shows the setup name, a GRAVEL / TARMAC / SNOW badge guessed from the file name, a
+  DEFAULT badge, front / rear springs, ride height and tyre pressure, brake bias, and the date.
+  The open file has a cyan edge and says "Open now".
+- **Search** matches setup, car and folder names; the **All / Gravel / Tarmac / Snow** chips
+  filter by surface.
+- **Click** selects a tile; **double-click**, **Enter** or **Open** opens it (asking about
+  unsaved changes first). **Compare** uses it as compare mode's setup B. **Escape** closes.
+
+## AI setup assistant (local Ollama)
+
+**File → AI assistant…** lets you describe what you want ("less understeer in slow gravel
+hairpins", "it bottoms out on jumps") and a language model running on your own computer, through
+[Ollama](https://ollama.com), proposes setup changes for you to review and apply.
+
+```
+src/RbrSetup.Core/Agent/
+├─ MiniJson.cs        small JSON reader/writer (the core has no packages)
+├─ OllamaClient.cs    GET /api/tags (models, connection test), POST /api/chat (JSON output, no streaming)
+└─ SetupAgent.cs      prompt with the current values and ranges; reply → checked, clamped proposals
+tests/RbrSetup.Core.Tests/AgentTests.cs     JSON, prompt, reply parsing, client (fake HTTP server)
+unity/Assets/Scripts/UI/AiSettingsDialog.cs  address, model picker, connection test
+unity/Assets/Scripts/UI/AiAssistantDialog.cs request, examples, review list, apply, compare with before
+unity/Assets/Scripts/UI/FileMenu.cs          + AI assistant…, AI settings…
+unity/Assets/Scripts/Setup/                  + aiEndpoint/aiModel settings, ApplySimpleChanges, UseSnapshot
+```
+
+No scene changes: copy the files, run `dotnet test`, press Play.
+
+### Setting up Ollama
+
+1. Install Ollama from ollama.com. It runs in the background at `http://localhost:11434`.
+2. Download a model, e.g. `ollama pull llama3.1:8b` (about 5 GB). Bigger models (e.g. `qwen2.5:14b`)
+   give better advice but answer more slowly; on a CPU without a GPU, expect tens of seconds.
+3. In the app, **File → AI settings…**: it connects and lists your installed models. Pick one and
+   Save. (Opening the assistant without a model takes you here first.)
+
+### Using the assistant
+
+- Type a request (or click an example) and press **Ask** or **Ctrl+Enter**. While it thinks, the
+  seconds count up; **Cancel** stops it.
+- The answer is a short summary and a list of proposed changes: setting, current → proposed value,
+  the difference, and the reason. Untick any you don't want, then **Apply**. Nothing changes before
+  that, and Ctrl+Z undoes the whole set in one step.
+- **Compare with before** closes the dialog and shows the setup from before the changes as the
+  ghost car, with the differences list.
+- Follow-ups work ("a bit more", "keep the springs, just do the dampers"): the last 6 requests are
+  remembered until you press **New conversation** or open another file.
+
+### What the model can and can't do
+
+- It may only change the 21 **Simple mode** settings (one per axle, with names and ranges), so it
+  can't touch top mounts, diff maps or anything else in the file. Each request includes the current
+  values, units, ranges and steps, and the same notes about unconfirmed key meanings.
+- Its reply is checked before you see it: unknown settings and missing values are dropped, values
+  are clamped to the range and rounded to the step, and anything adjusted or ignored is listed in
+  yellow under the changes.
+- It runs entirely on your computer: setups are sent only to the Ollama address you set.
+- It is a language model, not a physics simulation: treat its suggestions as ideas to try, and
+  check them on a stage.
+
+## Rally car body
+
+The car is now a procedural **classic rally saloon**: a boxy two-door, three-box body with wheel arches
+cut into it, bolt-on box flares, a four-lamp pod, bumpers, mud flaps, a roof vent, mirrors, door number
+plates, and a white/orange/blue livery. Inside there is a roll cage and two seats. The design is original:
+it is a 70s-rally style car, not a replica of any real model, and it carries no manufacturer names or logos.
+
+Files:
+
+- `Scripts/Car/RallyBody.cs` (new) builds the body. A loft through 8 cross-sections gives the hood,
+  greenhouse and trunk, with submeshes for paint, glass and trim. Everything is sized from `CarDimensions`.
+- `Scripts/Car/CarRig.cs` replaces the old box body. It adds livery colours (body, accent, stripe, cage)
+  and a **Custom body** slot.
+- `Scripts/Car/GhostCar.cs`: the ghost car copies the body (built-in or custom) and makes every material
+  slot translucent.
+
+No new packages, and no scene changes. Existing scenes pick it up automatically. The **B** key still
+hides the body. The roll cage stays visible, so you can see where the cage sits relative to the suspension.
+
+### Changing the livery
+
+Select **Car** in the Hierarchy. In the *CarRig* component, under **Livery**, set *Body*, *Accent* and
+*Stripe* colours, then right-click the component and choose **Rebuild** (or press Play).
+
+### Using a free 3D model instead
+
+Any model with no wheels attached, or with wheels named `wheel`/`tire`/`tyre`/`rim`, works.
+Two good CC0 (public domain, free for any use) packs:
+
+- **Kenney – Car Kit**: https://opengameart.org/content/car-kit (also on kenney.nl). It includes sedans,
+  hatchbacks and race cars, as FBX/OBJ/GLB.
+- **Quaternius – LowPoly Cars**: https://opengameart.org/content/lowpoly-cars (FBX/OBJ).
+
+Steps:
+
+1. Download and unzip the pack. Drag one model file (FBX or OBJ) into `Assets/Models/`.
+   For GLB you need a glTF importer such as *glTFast*; FBX/OBJ need nothing extra.
+2. Select **Car**. Drag the model onto **CarRig → Custom body → Custom Body**.
+3. Press Play. The model is scaled to `bodyLength` (4.0 m) and placed on the ground, centred over the
+   wheelbase. Its own wheels are hidden, because the rig draws the setup-driven wheels.
+4. If it faces the wrong way, set **Custom Body Rotation** to `(0, 180, 0)` or `(0, 90, 0)`.
+   Nudge it with **Custom Body Offset**; for example, Y = 0.05 lifts it 5 cm.
+5. To return to the built-in body, clear the slot.
+
+The model's own wheel positions won't exactly match the rig's wheelbase and track. You can adjust them
+under **CarRig → Dimensions** (wheelbase, half tracks, wheel radius) to line the wheels up with its arches.
+Never use models extracted from the game.
+
+## November 2026 additions
+
+```
+src/RbrSetup.Core/Library/RsfSelection.cs    last car and stage chosen in Rally Sim Fans
+tests/RbrSetup.Core.Tests/RsfSelectionTests.cs
+unity/Assets/StreamingAssets/appconfig.json  app configuration shipped with the build
+unity/Assets/Scripts/
+├─ Setup/AppConfig.cs        reads appconfig.json
+├─ Setup/SingleInstance.cs   allows one running copy of the Windows build
+├─ UI/SplashScreen.cs        start screen
+├─ UI/SetupBrowser.cs        + Rally Sim Fans filters, search by words
+├─ UI/ValueEditor.cs         + − and + step buttons
+├─ UI/FileMenu.cs            + Tools bar buttons
+├─ UI/ModalHost.cs           + keeps focus in a text field while typing
+├─ UI/UiFocus.cs             + FocusWhenReady
+└─ Editor/BuildWindowed.cs   Build menu and command-line build
+```
+
+- **Rally Sim Fans filters.** If the RBR folder is a Rally Sim Fans (RSF) install, *Browse car setups*
+  shows the last car and stage chosen there. **Selected car** shows only that car's setups, and
+  **Stage surface** hides setups named for another surface; setups with no surface in their name
+  stay visible. Both start switched on when the information is available. It is read from
+  `rsfdata\cache\recent.ini`, `cars.json` and `stages_data.json`. RSF writes the selection when a
+  stage starts, so it isn't a live view of the RSF menu.
+- **Search by words.** Every word must appear in the setup, car or folder name, and spaces, `_`, `-`,
+  `.` and slashes count as the same. "Citroen DS3" finds `Citroen_DS3`.
+- **Step buttons.** **−** and **+** beside each slider change the value by one step. Hold to repeat.
+- **Tools bar.** *AI assistant* and *Browse car setups* also have buttons in the 3D view.
+- **App configuration.** `appconfig.json` with `"Mode": "AiAssistant"` shows the AI assistant and AI
+  settings. Any other value, or no file, hides them. In a build, the file is in
+  `<app name>_Data/StreamingAssets`.
+- **Splash screen.** Shown for about two seconds at start; click or press a key to skip it.
+- **Single instance.** Starting the Windows build a second time shows a message and closes the new copy.
+- **Typing in dialogs.** Arrow keys, gamepads, racing wheels and pedals no longer move the focus out of
+  a text field in a dialog. Tab still moves to the next field.
+- **Windowed build.** **Build → Windows Windowed (1920x1080)** makes a resizable 1920×1080 build in
+  `unity/Builds/Windows`. From the command line, run in the `unity` folder:
+
+  ```
+  Unity.exe -batchmode -quit -projectPath . -executeMethod BuildWindowed.BuildCli -buildPath Builds/Windows
+  ```
+
+## License
+
+The code is under the [MIT License](LICENSE). Unity packages, and the template files Unity adds to a
+new project (such as `unity/Assets/TutorialInfo`), keep Unity's own license terms.
