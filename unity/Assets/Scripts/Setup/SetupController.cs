@@ -264,6 +264,23 @@ namespace RbrSetup.App
             }
         }
 
+        public const float MinUiScale = 0.75f;
+        public const float MaxUiScale = 2.5f;
+
+        /// <summary>Interface size multiplier; remembered between runs. Raises <see cref="SettingsChanged"/>.</summary>
+        public float UiScale
+        {
+            get => Settings == null || Settings.uiScale <= 0f ? 1.25f : Mathf.Clamp(Settings.uiScale, MinUiScale, MaxUiScale);
+            set
+            {
+                value = Mathf.Clamp(value, MinUiScale, MaxUiScale);
+                if (Settings == null || Mathf.Approximately(Settings.uiScale, value)) return;
+                Settings.uiScale = value;
+                Settings.Save();
+                SettingsChanged?.Invoke();
+            }
+        }
+
         public string AiEndpoint
         {
             get => Settings?.aiEndpoint ?? "";

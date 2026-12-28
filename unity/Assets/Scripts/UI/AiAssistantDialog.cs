@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Threading;
 using RbrSetup.Core.Agent;
+using RbrSetup.Core.Library;
 using RbrSetup.Core.Setup;
 using RbrSetup.Core.Simple;
 using UnityEngine;
@@ -55,6 +56,8 @@ namespace RbrSetup.App
 
         private VisualElement _window;
         private Label _modelLabel;
+        private Label _selectionLabel;
+        private Toggle _useSelection;
         private TextField _request;
         private Button _askButton;
         private Label _status;
@@ -116,9 +119,31 @@ namespace RbrSetup.App
             intro.AddToClassList("dialog__text");
             _window.Add(intro);
 
+            var selectionRow = new VisualElement();
+            selectionRow.style.flexDirection = FlexDirection.Row;
+            selectionRow.style.alignItems = Align.Center;
+            selectionRow.style.flexShrink = 0;
+            selectionRow.style.marginBottom = 10;
+
+            _useSelection = new Toggle { value = true };
+            _useSelection.tooltip = "Send the car and stage selected in RBR to the AI assistant";
+            _useSelection.style.marginRight = 6;
+            selectionRow.Add(_useSelection);
+
+            _selectionLabel = new Label();
+            _selectionLabel.AddToClassList("ai__selection");
+            _selectionLabel.style.marginBottom = 0;
+            _selectionLabel.style.flexShrink = 1;
+            _selectionLabel.style.flexGrow = 1;
+            selectionRow.Add(_selectionLabel);
+            _window.Add(selectionRow);
+            RefreshSelectionLabel();
+
             _request = new TextField { multiline = true };
             _request.AddToClassList("dialog__field");
             _request.AddToClassList("ai__request");
+            _request.textSelection.selectionColor = new Color(0.31f, 0.55f, 1f, 0.45f);
+            _request.textSelection.cursorColor = Color.white;
             _window.Add(_request);
 
             var examples = new VisualElement();
@@ -242,6 +267,12 @@ namespace RbrSetup.App
             _startedAt = Time.realtimeSinceStartup;
             TickStatus(pending);
 
+            // Re-read on every request: the selection in RBR may have changed since the dialog opened.
+            RsfSelection selection = RefreshSelectionLabel();
+
+            if (_useSelection.value)
+                request = AddMoreInfoToAiPrompt(request, selection);
+
             var messages = SetupAgent.BuildMessages(_controller.Setup, _controller.DisplayName, _session.History, request);
             try
             {
@@ -282,6 +313,48 @@ namespace RbrSetup.App
                     if (_window.panel != null) _askButton.text = "Ask";
                 }
             }
+        }
+
+        private string AddMoreInfoToAiPrompt(string request, RsfSelection selection)
+        {
+            string description = DescribeSelection(selection);
+            return description.Length == 0 ? request : request + "\n\n[Currently selected in the game: " + description + "]";
+        }
+
+        /// <summary>"Car: X; Stage: Y (gravel)", or empty when nothing is selected.</summary>
+        private static string DescribeSelection(RsfSelection selection)
+        {
+            if (selection == null) return "";
+
+            var parts = new List<string>();
+            if (selection.HasCar)
+                parts.Add("Car: " + (selection.CarName ?? "car #" + selection.CarId));
+            if (selection.HasStage)
+            {
+                string stage = selection.StageName ?? "stage #" + selection.StageId;
+                if (!string.IsNullOrEmpty(selection.StageSurfaceText))
+                    stage += " (" + selection.StageSurfaceText.ToLowerInvariant() + ")";
+                parts.Add("Stage: " + stage);
+            }
+            return string.Join("; ", parts);
+        }
+
+        /// <summary>Reads the car and stage from RSF, shows them in the dialog, and returns them.</summary>
+        private RsfSelection RefreshSelectionLabel()
+        {
+            RsfSelection selection = null;
+            try
+            {
+                selection = RsfSelectionReader.Read(_controller.RbrFolder);
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("Could not read the RSF selection: " + e.Message);
+            }
+
+            string description = DescribeSelection(selection);
+            _selectionLabel.text = description.Length == 0 ? "Selected in RBR: unknown" : "Selected in RBR — " + description;
+            return selection;
         }
 
         /// <summary>Shows elapsed seconds while waiting; local models can take a while.</summary>

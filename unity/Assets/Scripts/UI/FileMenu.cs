@@ -64,12 +64,14 @@ namespace RbrSetup.App
             if (controller != null)
             {
                 controller.HistoryChanged +=RefreshButtons;
+                controller.SettingsChanged += ApplyUiScale;
                 controller.Saved += OnSaved;
                 controller.SetupLoaded += OnSetupLoaded;
                 controller.LoadFailed += OnLoadFailed;
             }
             Application.wantsToQuit += OnWantsToQuit;
             RefreshButtons();
+            ApplyUiScale();
         }
 
         private void OnDisable()
@@ -83,12 +85,39 @@ namespace RbrSetup.App
             if (controller != null)
             {
                 controller.HistoryChanged -= RefreshButtons;
+                controller.SettingsChanged -= ApplyUiScale;
                 controller.Saved -= OnSaved;
                 controller.SetupLoaded -= OnSetupLoaded;
                 controller.LoadFailed -= OnLoadFailed;
             }
             Application.wantsToQuit -= OnWantsToQuit;
             _modal?.CloseAll();
+            ResetUiScale();
+        }
+
+        // ------------------------------------------------------------------ interface size
+
+        private static readonly Vector2Int ReferenceResolution = new Vector2Int(1920, 1080);
+
+        /// <summary>
+        /// The UI scales with the screen against a reference resolution; a smaller reference makes
+        /// everything (text and layout) proportionally bigger. The panel settings are shared by every
+        /// UIDocument, so they all follow.
+        /// </summary>
+        private void ApplyUiScale()
+        {
+            var panel = _document != null ? _document.panelSettings : null;
+            if (panel == null || controller == null) return;
+            float scale = controller.UiScale;
+            panel.referenceResolution = new Vector2Int(
+                Mathf.RoundToInt(ReferenceResolution.x / scale), Mathf.RoundToInt(ReferenceResolution.y / scale));
+        }
+
+        /// <summary>Puts the shared asset back so the editor doesn't keep a changed value.</summary>
+        private void ResetUiScale()
+        {
+            var panel = _document != null ? _document.panelSettings : null;
+            if (panel != null) panel.referenceResolution = ReferenceResolution;
         }
 
         private void Update()
@@ -171,6 +200,7 @@ namespace RbrSetup.App
             }
 
             items.Add(PopupMenu.Item.Separator());
+            items.Add(PopupMenu.Item.Command("Settings…", ShowSettings, detail: "text size, RBR folder"));
             string rbr = controller.RbrFolder;
             items.Add(PopupMenu.Item.Command("Set RBR folder…", SetRbrFolder,
                 detail: string.IsNullOrEmpty(rbr) ? "not set" : ShortenFolder(rbr)));
@@ -229,6 +259,9 @@ namespace RbrSetup.App
 
             AiAssistantDialog.Show(_modal, Ollama, controller, _aiSession, compareWithBefore, ShowAiSettings);
         }
+
+        private void ShowSettings() => SettingsDialog.Show(_modal, controller, SetRbrFolder,
+            AppConfig.Current.AiAssistantEnabled ? () => ShowAiSettings(null) : (Action)null);
 
         private void ShowAiSettings(Action afterSave) => AiSettingsDialog.Show(_modal, Ollama, controller, afterSave);
 

@@ -22,7 +22,6 @@ namespace RbrSetup.App
         private readonly Dictionary<CameraView, Button> _viewButtons = new Dictionary<CameraView, Button>();
         private readonly List<(Button Button, Action Handler)> _registrations = new List<(Button, Action)>();
         private UIDocument _document;
-        private Button _orthoButton;
         private Button _bodyButton;
         private Slider _exaggerationSlider;
         private Label _exaggerationValue;
@@ -41,9 +40,7 @@ namespace RbrSetup.App
             BindView(root, "view-side", CameraView.Side);
             BindView(root, "view-top", CameraView.Top);
             BindView(root, "view-free", CameraView.Free);
-            _orthoButton = Bind(root, "toggle-ortho", ToggleOrthographic);
             _bodyButton = Bind(root, "toggle-body", ToggleBody);
-            Bind(root, "frame-car", FrameCar);
             _bumpButton = Bind(root, "bump-test", RunBumpTest);
             _bumpResult = root.Q<Label>("bump-result");
 
@@ -136,11 +133,6 @@ namespace RbrSetup.App
             if (button != null) _viewButtons[view] = button;
         }
 
-        private void FrameCar()
-        {
-            if (orbitCamera != null) orbitCamera.Frame();
-        }
-
         private Button Bind(VisualElement root, string name, Action handler)
         {
             var button = root.Q<Button>(name);
@@ -153,12 +145,6 @@ namespace RbrSetup.App
             button.clicked += handler;
             _registrations.Add((button, handler));
             return button;
-        }
-
-        private void ToggleOrthographic()
-        {
-            if (orbitCamera != null) orbitCamera.OrthographicPresets = !orbitCamera.OrthographicPresets;
-            Refresh();
         }
 
         private void ToggleBody()
@@ -174,7 +160,6 @@ namespace RbrSetup.App
             var current = orbitCamera != null ? orbitCamera.CurrentView : CameraView.Free;
             foreach (var pair in _viewButtons) pair.Value.EnableInClassList(ActiveClass, pair.Key == current);
 
-            _orthoButton?.EnableInClassList(ActiveClass, orbitCamera != null && orbitCamera.OrthographicPresets);
             _bodyButton?.EnableInClassList(ActiveClass, car == null || car.BodyVisible);
         }
     }

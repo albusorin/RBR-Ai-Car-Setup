@@ -11,9 +11,7 @@
             <ui:Button name="view-top" text="Top" class="toolbar__button" />
             <ui:Button name="view-free" text="Free" class="toolbar__button" />
             <ui:VisualElement class="toolbar__separator" picking-mode="Ignore" />
-            <ui:Button name="toggle-ortho" text="Ortho" class="toolbar__button toolbar__button--toggle" />
             <ui:Button name="toggle-body" text="Body" class="toolbar__button toolbar__button--toggle" />
-            <ui:Button name="frame-car" text="Frame" class="toolbar__button" />
         </ui:VisualElement>
 
         <!-- Real alignment changes are tiny; this multiplies them in the 3D view only. -->

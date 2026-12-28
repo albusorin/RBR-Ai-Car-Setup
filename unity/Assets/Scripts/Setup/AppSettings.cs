@@ -24,6 +24,9 @@ namespace RbrSetup.App
         /// <summary>Setup panel shows the short Simple list (true) or every parameter (false).</summary>
         public bool simpleMode = true;
 
+        /// <summary>Interface size multiplier (1 = original size). Scales text and layout together.</summary>
+        public float uiScale = 1.25f;
+
         /// <summary>Ollama server for the AI assistant.</summary>
         public string aiEndpoint = "http://localhost:11434";
 

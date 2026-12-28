@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using RbrSetup.Core.Library;
 using RbrSetup.Core.Setup;
 using RbrSetup.Core.Simple;
 
@@ -59,7 +60,7 @@ namespace RbrSetup.Core.Agent
     public static class SetupAgent
     {
         /// <summary>The system message: role, rules, reply format, and the current values of every available control.</summary>
-        public static string BuildSystemPrompt(CarSetup setup, string fileName)
+        public static string BuildSystemPrompt(CarSetup setup, string fileName, RsfSelection selection = null)
         {
             if (setup == null) throw new ArgumentNullException(nameof(setup));
 
@@ -79,6 +80,13 @@ namespace RbrSetup.Core.Agent
             sb.AppendLine("{\"summary\": \"one or two sentences explaining the idea\", " +
                           "\"changes\": [{\"id\": \"front-springs\", \"value\": 55, \"reason\": \"short reason\"}]}");
             sb.AppendLine();
+            string context = DescribeSelection(selection);
+            if (context.Length > 0)
+            {
+                sb.AppendLine("The driver currently has this selected in the game (use it to judge surface and stage character):");
+                sb.Append(context);
+                sb.AppendLine();
+            }
             sb.AppendLine("Current setup" + (string.IsNullOrEmpty(fileName) ? ":" : $" ({fileName}):"));
             sb.AppendLine("id | name | current | unit | min | max | step | notes");
 
@@ -102,9 +110,10 @@ namespace RbrSetup.Core.Agent
         /// earlier exchanges (so "a bit more" works), and the new request.
         /// </summary>
         public static IReadOnlyList<ChatMessage> BuildMessages(CarSetup setup, string fileName,
-                                                               IEnumerable<ChatMessage> history, string request)
+                                                               IEnumerable<ChatMessage> history, string request,
+                                                               RsfSelection selection = null)
         {
-            var messages = new List<ChatMessage> { ChatMessage.FromSystem(BuildSystemPrompt(setup, fileName)) };
+            var messages = new List<ChatMessage> { ChatMessage.FromSystem(BuildSystemPrompt(setup, fileName, selection)) };
             if (history != null) messages.AddRange(history);
             messages.Add(ChatMessage.FromUser(request ?? ""));
             return messages;
@@ -176,6 +185,21 @@ namespace RbrSetup.Core.Agent
         }
 
         // ------------------------------------------------------------------ helpers
+
+        private static string DescribeSelection(RsfSelection selection)
+        {
+            if (selection == null) return "";
+            var sb = new StringBuilder();
+            if (selection.HasCar)
+                sb.AppendLine("- Car: " + (selection.CarName ?? "car #" + selection.CarId));
+            if (selection.HasStage)
+            {
+                string stage = selection.StageName ?? "stage #" + selection.StageId;
+                if (!string.IsNullOrEmpty(selection.StageSurfaceText)) stage += " (" + selection.StageSurfaceText.ToLowerInvariant() + ")";
+                sb.AppendLine("- Stage: " + stage);
+            }
+            return sb.ToString();
+        }
 
         /// <summary>Finds the outermost {...} in the reply, so code fences or chatter around it don't matter.</summary>
         private static Dictionary<string, object> ExtractObject(string reply)

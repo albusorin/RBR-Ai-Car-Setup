@@ -93,13 +93,33 @@
 
 .toolbar__slider {
     width: 170px;
+    height: 20px;
+    min-height: 20px;
     margin: 0 8px 0 2px;
+    padding: 0;
+    align-self: center;
+    align-items: center;
+}
+
+.toolbar__slider .unity-base-slider__input {
+    height: 20px;
+    margin: 0;
+    padding: 0;
+    align-self: stretch;
+    justify-content: center;
+}
+
+.toolbar__slider .unity-base-slider__drag-container {
+    height: 20px;
+    margin: 0;
+    padding: 0;
 }
 
 .toolbar__slider .unity-base-slider__tracker {
     background-color: rgba(255, 255, 255, 0.12);
     border-width: 0;
     height: 4px;
+    top: 50%;
     margin-top: -2px;
     border-radius: 2px;
 }
@@ -107,6 +127,7 @@
 .toolbar__slider .unity-base-slider__dragger {
     width: 14px;
     height: 14px;
+    top: 50%;
     margin-top: -7px;
     border-radius: 7px;
     border-width: 0;
@@ -593,6 +614,14 @@
     color: var(--text);
     font-size: 12px;
     padding: 4px 8px;
+}
+
+.dialog__field,
+.dialog__field .unity-base-text-field__input,
+.ai__request,
+.ai__request .unity-base-text-field__input {
+    --unity-cursor-color: #ffffff;
+    --unity-selection-color: rgba(80, 140, 255, 0.45);
 }
 
 .dialog__field:focus .unity-base-text-field__input {
@@ -1403,6 +1432,15 @@
     color: rgb(140, 220, 160);
 }
 
+.ai__selection {
+    flex-grow: 0;
+    flex-shrink: 0;
+    margin-bottom: 10px;
+    color: var(--text-dim);
+    font-size: 11px;
+    white-space: normal;
+}
+
 .ai__settings {
     margin: 0 0 8px auto;
 }
@@ -1536,4 +1574,32 @@
 
 .ai__disclaimer {
     white-space: normal;
+}
+
+/* ---------------------------------------------------------------- Settings */
+
+.dialog--settings {
+    width: 560px;
+}
+
+.dialog--settings .dialog__label {
+    width: 100px;
+}
+
+.dialog--settings .dialog__chips {
+    margin-bottom: 0;
+}
+
+.dialog__chip--active {
+    background-color: var(--accent);
+}
+
+.settings__value {
+    flex-grow: 1;
+    flex-shrink: 1;
+    color: var(--text);
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
