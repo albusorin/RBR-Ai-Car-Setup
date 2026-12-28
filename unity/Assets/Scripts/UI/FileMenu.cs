@@ -28,6 +28,16 @@ namespace RbrSetup.App
         private Button _aiToolButton;
         private Button _browseToolButton;
         private bool _quitConfirmed;
+        private bool _updateChecked;
+
+        private void ShowUpdateAvailable(string version, string url)
+        {
+            if (_modal == null) return;
+            ConfirmDialog.Show(_modal, "Update available",
+                $"A new version ({version}) is available. You are running {Application.version}.",
+                new ConfirmDialog.Choice("Download", () => Application.OpenURL(url), isPrimary: true),
+                new ConfirmDialog.Choice("Later", isCancel: true));
+        }
         private readonly SetupLibraryCache _library = new SetupLibraryCache();
         private readonly AiSession _aiSession = new AiSession();
         private OllamaClient _ollama;
@@ -70,6 +80,11 @@ namespace RbrSetup.App
                 controller.LoadFailed += OnLoadFailed;
             }
             Application.wantsToQuit += OnWantsToQuit;
+            if (!_updateChecked)
+            {
+                _updateChecked = true;
+                StartCoroutine(UpdateChecker.Check(ShowUpdateAvailable));
+            }
             RefreshButtons();
             ApplyUiScale();
         }
